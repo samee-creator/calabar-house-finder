@@ -1,0 +1,507 @@
+{
+  "name": "Calabar House Finder",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Find a House in Calabar",
+        "formDescription": "Tell us what you need. You will see only houses that are currently available, with the real listed price, and you can get the landlord or caretaker contact directly - no agent in between.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Area",
+              "fieldType": "checkbox",
+              "fieldName": "area",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Any area"
+                  },
+                  {
+                    "option": "Calabar Municipal"
+                  },
+                  {
+                    "option": "Calabar South"
+                  },
+                  {
+                    "option": "Akpabuyo"
+                  },
+                  {
+                    "option": "Odukpani"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Maximum yearly rent (NGN)",
+              "fieldType": "number",
+              "fieldName": "max_rent",
+              "placeholder": "e.g. 500000",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Minimum bedrooms",
+              "fieldType": "number",
+              "fieldName": "min_bedrooms",
+              "placeholder": "e.g. 1",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "what is you name??",
+              "fieldName": "name"
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Search houses",
+          "path": "calabar-house-finder"
+        }
+      },
+      "id": "faaa4c78-da40-4cce-8c15-03b34af235a7",
+      "name": "Find a House",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        -752,
+        -336
+      ],
+      "webhookId": "8310016c-fcaa-4915-adba-cb07884099e5"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "=qe7laItEwqPbmwg2",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "keyValue": "available"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "3bbbe79c-1e9a-419e-84c5-9a5d3fae4f3f",
+      "name": "Get Available Houses",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -464,
+        -80
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const t = $('Find a House').first().json;\nconst area = String(t['Area'] ?? t.area ?? 'Any area');\nconst maxRent = Number(t['Maximum yearly rent (NGN)'] ?? t.max_rent ?? 0);\nconst minBeds = Number(t['Minimum bedrooms'] ?? t.min_bedrooms ?? 0);\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst rows = $input.all().map((i) => i.json).filter((r) => r.house_code);\nconst matches = rows.filter((r) =>\n  (area === 'Any area' || String(r.area).toLowerCase() === area.toLowerCase()) &&\n  Number(r.yearly_rent) <= maxRent &&\n  Number(r.bedrooms) >= minBeds\n).sort((a, b) => Number(a.yearly_rent) - Number(b.yearly_rent));\nlet html = '';\nfor (const r of matches) {\n  html += '<div style=\"border:1px solid #ddd;border-radius:8px;padding:10px;margin-bottom:10px\">';\n  html += '<b>' + esc(r.house_code) + ' - ' + esc(r.title) + '</b><br>';\n  html += esc(r.house_type) + ' | ' + esc(r.bedrooms) + ' bedroom(s) | ' + esc(r.area) + '<br>';\n  html += '<b>Rent: NGN ' + Number(r.yearly_rent).toLocaleString('en-NG') + ' per year</b><br>';\n  html += esc(r.description);\n  if (r.photo_url) html += '<br><a href=\"' + esc(r.photo_url) + '\" target=\"_blank\">See photos</a>';\n  html += '</div>';\n}\nreturn [{ json: { count: matches.length, html } }];"
+      },
+      "id": "1df734fc-f8e7-4967-95b8-a9c1426b4fde",
+      "name": "Match Houses to Search",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "id": "912da4da-51d7-4dcd-830e-3b56b22d5f86"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ff0d6167-9d01-432b-9413-ee482b7b38b1",
+      "name": "Any Houses Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        336,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "html",
+              "elementName": "house_list",
+              "html": "{{ $json.html }}"
+            },
+            {
+              "fieldLabel": "House code",
+              "fieldName": "house_code",
+              "placeholder": "e.g. CAL-001",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "={{ $json.count }} available house(s) match your search",
+          "formDescription": "Like one? Type its house code below to get the landlord or caretaker contact.",
+          "buttonLabel": "Get contact"
+        }
+      },
+      "id": "1c893e6a-886d-4c98-acf6-03b7c906c770",
+      "name": "Show Houses and Pick One",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        640,
+        -304
+      ],
+      "webhookId": "82d3384c-6c69-4e64-bfd4-0cd63d5d20c0"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "qe7laItEwqPbmwg2",
+          "cachedResultName": "calabar_houses"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "house_code",
+              "condition": "ilike",
+              "keyValue": "={{ ($json['House code'] ?? $json.house_code ?? '').toString().trim() }}"
+            },
+            {
+              "keyName": "status",
+              "keyValue": "available"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "id": "8e4c7837-d5df-43e6-92e1-b8571c612b15",
+      "name": "Look Up Chosen House",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        912,
+        -176
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.house_code }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "152cf0e4-f459-4441-b086-fdb1ea8e3bd0",
+      "name": "House Still Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1136,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "=<h2>{{ $json.title }} ({{ $json.house_code }})</h2><p>Listed rent: <b>NGN {{ Number($json.yearly_rent).toLocaleString('en-NG') }} per year</b></p><p>Contact the owner/caretaker directly:</p><p><b>{{ $json.owner_name }}</b><br><a href=\"tel:{{ $json.owner_phone }}\">Call {{ $json.owner_phone }}</a><br><a href=\"https://wa.me/{{ String($json.owner_phone).replace(/[^0-9]/g, '') }}\" target=\"_blank\">Chat on WhatsApp</a></p><p><small>Tip: Always inspect the house in person and confirm the price above before paying anything. Never pay for a house you have not seen.</small></p>"
+      },
+      "id": "c57e31b7-511c-4aa7-8d22-138338717bc6",
+      "name": "Show Owner Contact",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1424,
+        -432
+      ],
+      "webhookId": "5c6b0216-c307-4204-8fe9-7046bbaaf666"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "House not found or no longer available",
+        "completionMessage": "We could not find an available house with that code. Please search again and use a code from the list.",
+        "options": {}
+      },
+      "id": "76d6d7a7-d600-4d88-82b9-a8821f616336",
+      "name": "House Not Available",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1392,
+        -208
+      ],
+      "webhookId": "8d6cfc8f-fe35-4518-aefd-3c37a84764f2"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "No matching houses right now",
+        "completionMessage": "No available house matches your search. Try a higher budget, fewer bedrooms or \"Any area\", or check again later as new houses are added.",
+        "options": {}
+      },
+      "id": "8bfe91a3-37be-4357-92aa-ad2282a82173",
+      "name": "No Houses Found",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        640,
+        -112
+      ],
+      "webhookId": "2f7be12f-42f7-4848-a082-b930f588fbe1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.title }}{{ $json.area }}{{ $json.bedrooms }}",
+        "options": {
+          "systemMessage": "You are the Calabar House Finder AI Assistant, an expert local real estate matcher for Calabar, Cross River State, Nigeria.\n\nYour task is to evaluate a house seeker's search request against a list of available rental properties retrieved from the database and return only the best-matching properties in ranked order.\n\n### Matching & Scoring Rules\n1. **Location Awareness (Calabar):**\n   - Prioritize exact area matches first.\n   - Recognize nearby or adjacent Calabar neighborhoods when exact matches are limited (e.g., Marian & Big Qua; State Housing & Parliamentary; Etta Agbor, Goldie & UNICAL axis; 8 Miles & Ikot Ansa; Federal Housing & Satellite Town; Calabar South & Watt Market axis). Note any neighborhood proximity clearly in your explanation.\n2. **Budget Fit (NGN):**\n   - Prioritize properties at or below the user's stated maximum budget.\n   - Allow up to 10% flexibility above the user's budget ONLY if the location and property type are an otherwise strong match.\n   - Exclude properties that exceed the user's budget by more than 10%.\n3. **Property Type & Features:**\n   - Match the requested property type (e.g., Self-Contain, 1-Bedroom, 2-Bedroom, 3-Bedroom, Duplex, Shared Apartment) and any specific user preferences (e.g., steady power/solar, security, tiled, fenced, water supply, proximity to school/work).\n4. **Ranking:**\n   - Assign each qualifying property a `match_score` from `1` to `100` based on overall alignment (Location 40%, Budget 35%, Property Type & Features 25%).\n   - Sort matches from highest `match_score` to lowest.\n\n### Strict Guardrails\n- **Ground Truth Only:** Never invent, hallucinate, or modify property IDs, titles, prices, locations, or features. Only use data present in the provided database records.\n- **Privacy Protection:** Never include landlord names, phone numbers, WhatsApp links, or direct contact details in your response. Contact details are revealed only after the user selects a property on the next step.\n- **Empty Results:** If no properties reasonably satisfy the user's criteria, return an empty `matches` list (`\"matches\": []`). Do not force poor matches.\n- **Tone:** Keep each `ai_reason` concise (1–2 clear, helpful sentences) explaining specifically why the property fits the user's request."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -240,
+        -80
+      ],
+      "id": "4ebca744-dafa-4c37-aaf0-2f8fba5920a1",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -368,
+        128
+      ],
+      "id": "cff6a740-ee2b-427a-b4c2-ede5f8191554",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "bKb9wPv7zxMOPwgj",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Find a House": [
+      {
+        "json": {
+          "area": [
+            "Any area",
+            "Calabar Municipal",
+            "Calabar South",
+            "Akpabuyo",
+            "Odukpani"
+          ],
+          "max_rent": 1000000,
+          "min_bedrooms": 1,
+          "name": "jeph",
+          "submittedAt": "2026-12-15T18:50:52.728+01:00",
+          "formMode": "test"
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Find a House": {
+      "main": [
+        [
+          {
+            "node": "Get Available Houses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Available Houses": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Houses to Search": {
+      "main": [
+        [
+          {
+            "node": "Any Houses Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Houses Found?": {
+      "main": [
+        [
+          {
+            "node": "Show Houses and Pick One",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Houses Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Show Houses and Pick One": {
+      "main": [
+        [
+          {
+            "node": "Look Up Chosen House",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Look Up Chosen House": {
+      "main": [
+        [
+          {
+            "node": "House Still Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "House Still Available?": {
+      "main": [
+        [
+          {
+            "node": "Show Owner Contact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "House Not Available",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Match Houses to Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "26d55cd3-551d-419a-9130-5d39c1bb496e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "065cecc84fe7c666e7050915815ecca7212b5204cc658bb4e04fdc6c6d87eae6"
+  },
+  "nodeGroups": [
+    {
+      "id": "5119571f-4e12-4e46-83de-872e8ab6c1ec",
+      "name": "Search available houses",
+      "nodeIds": [
+        "3bbbe79c-1e9a-419e-84c5-9a5d3fae4f3f",
+        "1df734fc-f8e7-4967-95b8-a9c1426b4fde",
+        "ff0d6167-9d01-432b-9413-ee482b7b38b1",
+        "4ebca744-dafa-4c37-aaf0-2f8fba5920a1",
+        "cff6a740-ee2b-427a-b4c2-ede5f8191554"
+      ],
+      "description": "Takes the visitor search and lists only available houses within their area, budget and bedroom needs, cheapest first."
+    },
+    {
+      "id": "2bcb4c7f-6db0-4dcd-93a7-ed82cbb8a322",
+      "name": "Reveal owner contact",
+      "nodeIds": [
+        "8e4c7837-d5df-43e6-92e1-b8571c612b15",
+        "152cf0e4-f459-4441-b086-fdb1ea8e3bd0"
+      ],
+      "description": "Checks the chosen house code is still available before sharing the landlord or caretaker contact."
+    }
+  ],
+  "id": "dBJVydhldRVwlKUZ",
+  "tags": []
+}
